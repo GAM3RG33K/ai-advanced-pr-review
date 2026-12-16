@@ -11,7 +11,7 @@
     },
     "generatedAt": "2026-01-12",
     "reviewer": "AI agent, with the developer’s test plan decisions",
-    "skillVersion": "1.0.0",
+    "skillVersion": "1.1.0",
     "focus": [
       "Reminder timing across time zones"
     ],
@@ -89,7 +89,8 @@
         "head": "pass",
         "base": "pass"
       }
-    ]
+    ],
+    "sampleNote": "Sample data. Screenshots and videos are omitted on purpose: the skill only ever stores real captures."
   },
   "summary": {
     "verdict": "changes-required",
@@ -97,7 +98,8 @@
     "points": [
       "**1 high** finding confirmed by a real run (F1), **1 medium** confirmed (F2), 1 low from reading only.",
       "6 of 7 test cases ran: 4 passed, 2 failed. 1 was blocked by a missing test inbox.",
-      "One finding from the code reading was **disproved** by the run and is withdrawn (F4)."
+      "One finding from the code reading was **disproved** by the run and is withdrawn (F4).",
+      "This is sample data: image and video evidence is left out because only real captures are ever stored."
     ],
     "notRun": [
       "iOS",
@@ -171,9 +173,6 @@
       "body": "**Withdrawn.** The reading suggested an inner join on `reminders`. The run showed every loan listed for an account with no reminders: the query builder call is a left join by default.",
       "tests": [
         "T3"
-      ],
-      "evidence": [
-        "E1"
       ]
     }
   ],
@@ -191,11 +190,7 @@
         "Tap **Set reminder**, choose 1 day before, save"
       ],
       "expected": "Bell and date on the loan row; API returns 201.",
-      "actual": "Bell shown with the right date; 201.",
-      "evidence": [
-        "E1",
-        "E2"
-      ]
+      "actual": "Bell shown with the right date; 201."
     },
     {
       "id": "T2",
@@ -231,9 +226,6 @@
       "actual": "All 3 loans listed.",
       "findings": [
         "F4"
-      ],
-      "evidence": [
-        "E1"
       ]
     },
     {
@@ -274,10 +266,7 @@
       "platform": "Chromium",
       "area": "Web dashboard",
       "expected": "Values persist after reload.",
-      "actual": "Persisted.",
-      "evidence": [
-        "E4"
-      ]
+      "actual": "Persisted."
     },
     {
       "id": "T7",
@@ -291,68 +280,31 @@
   ],
   "evidence": [
     {
-      "id": "E1",
-      "type": "image",
-      "kind": "simulated",
-      "src": "evidence/e1-loans-list.svg",
-      "caption": "Loans list for an account with no reminders: all three loans shown.",
-      "test": "T3",
-      "platform": "Android emulator"
-    },
-    {
-      "id": "E2",
-      "type": "image",
-      "kind": "simulated",
-      "src": "evidence/e2-reminder-sheet.svg",
-      "caption": "Reminder sheet before saving.",
-      "test": "T1",
-      "platform": "Android emulator"
-    },
-    {
-      "id": "E3",
-      "type": "image",
-      "kind": "simulated",
-      "src": "evidence/e3-overdue-banner.svg",
-      "caption": "Home banner for an overdue loan.",
-      "test": "T1",
-      "platform": "Android emulator"
-    },
-    {
-      "id": "E4",
-      "type": "image",
-      "kind": "simulated",
-      "layout": "wide",
-      "src": "evidence/e4-settings-web.svg",
-      "caption": "Quiet hours after reload.",
-      "test": "T6",
-      "platform": "Chromium"
-    },
-    {
       "id": "E5",
       "type": "log",
-      "kind": "simulated",
       "caption": "Queued job for the Auckland user.",
       "test": "T2",
       "platform": "API",
-      "text": "$ curl -s $API/internal/jobs?loan=884 | jq '.[0]'\n{\n  \"type\": \"loan.reminder\",\n  \"fireAt\": \"2026-01-13T09:00:00.000Z\",\n  \"userTimeZone\": \"Pacific/Auckland\"\n}\n# expected 2026-01-12T20:00:00.000Z (09:00 NZDT)"
+      "text": "$ curl -s $API/internal/jobs?loan=884 | jq '.[0]'\n{\n  \"type\": \"loan.reminder\",\n  \"fireAt\": \"2026-01-13T09:00:00.000Z\",\n  \"userTimeZone\": \"Pacific/Auckland\"\n}\n# expected 2026-01-12T20:00:00.000Z (09:00 NZDT)",
+      "source": "api"
     },
     {
       "id": "E6",
       "type": "log",
-      "kind": "simulated",
       "caption": "Reminder accepted on a returned loan.",
       "test": "T5",
       "platform": "API",
-      "text": "$ curl -s -o /dev/null -w '%{http_code}\\n' -X POST $API/loans/901/reminder -d '{\"daysBefore\":1}'\n201"
+      "text": "$ curl -s -o /dev/null -w '%{http_code}\\n' -X POST $API/loans/901/reminder -d '{\"daysBefore\":1}'\n201",
+      "source": "api"
     },
     {
       "id": "E7",
       "type": "log",
-      "kind": "simulated",
       "caption": "Response shape, PR head against main.",
       "test": "T4",
       "platform": "API",
-      "text": "$ diff <(jq -S 'paths|join(\".\")' main.json) <(jq -S 'paths|join(\".\")' head.json)\n> \"0.reminder\"\n> \"0.reminder.fireAt\""
+      "text": "$ diff <(jq -S 'paths|join(\".\")' main.json) <(jq -S 'paths|join(\".\")' head.json)\n> \"0.reminder\"\n> \"0.reminder.fireAt\"",
+      "source": "api"
     }
   ]
 }

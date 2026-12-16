@@ -29,7 +29,8 @@ TEST_STATUS = {"pass", "fail", "blocked", "skipped"}
 KINDS = {"change", "regression", "finding-check", "edge", "focus"}
 VERDICTS = {"approve", "approve-with-changes", "changes-required", "blocked"}
 EVIDENCE_TYPES = {"image", "video", "log"}
-EVIDENCE_KINDS = {"real", "simulated"}
+MEDIA_SOURCES = {"device", "emulator", "simulator", "browser", "desktop"}
+LOG_SOURCES = {"terminal", "api"}
 MEDIA_EXT = {
     ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
     ".gif": "image/gif", ".svg": "image/svg+xml", ".mp4": "video/mp4", ".webm": "video/webm",
@@ -152,7 +153,10 @@ def validate_report(data):
             warnings.append("test %s is %s with no evidence linked" % (t.get("id"), t.get("status")))
     for e in evidence:
         one_of(e, "type", EVIDENCE_TYPES, "evidence", errors)
-        one_of(e, "kind", EVIDENCE_KINDS, "evidence", errors)
+        if e.get("kind") == "simulated" or e.get("source") in ("simulated", "mock", "preview", "generated"):
+            errors.append("evidence %s is simulated: only real device, emulator, simulator, browser or desktop captures are allowed. Remove it and delete the file." % e.get("id"))
+        else:
+            one_of(e, "source", LOG_SOURCES | MEDIA_SOURCES if e.get("type") == "log" else MEDIA_SOURCES, "evidence", errors)
         if e.get("type") == "log":
             need(e, ["text"], "evidence", errors)
         else:

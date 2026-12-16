@@ -83,7 +83,15 @@ Backmerge main into this branch, then review and test it.
 9. **Report.** One self-contained HTML file.
 10. **Optional, with your yes:** comments on the PR, placed on the right line.
 
-It never changes product code unless you ask for a fix, never pushes or posts without permission, and never touches emulators, servers or worktrees it did not start.
+11. **Clean up, after asking.** Shows what this run started or created (servers, emulators, tabs, watchers, worktrees, builds, test files), and removes it once you confirm.
+
+It never changes product code unless you ask for a fix, and never pushes or posts without permission.
+
+**Real captures only.** Screenshots and videos come from a real device, emulator/simulator or browser tab. Simulated images (widget or golden renders, component previews, mock-ups, generated pictures) are never created, saved or accepted; the build rejects them.
+
+**Safe to run in parallel.** Each run keeps a ledger of exactly what it spawned (pid with start time, device serial, tab id, path). Cleanup works only from that ledger, one exact item at a time, so a second review of another PR or project on the same machine is never touched. No `pkill`, no kill-by-port, no close-all.
+
+**The report always stays.** `report.html` is written to `<project>/pr-review/<pr>-<sha>/` and survives every cleanup. It is kept out of git through `.git/info/exclude` unless you ask to commit it.
 
 ## The report
 
@@ -93,11 +101,11 @@ A summary header (verdict, one-line headline, counts for findings, tests and evi
 |---|---|
 | **Review** (default) | Finding by finding: severity, file and line, what is wrong, suggested fix, how it is known, linked test cases and evidence, a copy-ready PR comment, a note box for the agent |
 | **Test cases** | Every case with pass / fail / blocked / skipped, the reason, steps, expected against actual |
-| **Evidence** | Screenshots, videos and logs grouped by test case, each marked *real run* or *simulated* |
+| **Evidence** | Real screenshots, videos and logs grouped by test case, each tagged with where it was captured (device, emulator, simulator, browser, terminal, API) |
 
 The same file works as a Claude artifact, a ChatGPT canvas or asset, or a plain HTML file opened from disk: no network requests, no external fonts or scripts, light and dark, keyboard-navigable tabs, printable.
 
-Try it with the bundled sample data:
+Try it with the bundled sample data (it has log evidence only; images and videos exist only for real runs):
 
 ```sh
 python3 scripts/build.py plan   --data examples/plan.sample.json   --out out/test-plan.html
@@ -128,6 +136,7 @@ python3 scripts/check_tool.py PyPI some-tool 2.3.1
 - `assets/report.template.html` — final report page
 - `scripts/build.py` — validates the data and builds either page (no network)
 - `scripts/check_tool.py` — OSV advisory lookup for a tool version
+- `scripts/ledger.py` — per-run record of what was spawned; drives cleanup
 - `references/schemas.md` — data shapes for plan, decisions and report
 - `references/tools.md` — tool catalogue and safety notes
 - `examples/` — sample plan and report
@@ -143,6 +152,7 @@ Most review prompts stop at reading the diff. The review this skill was extracte
 
 ## Version history
 
+- **v1.1.0**: real captures only (no simulated images); report always kept in the project; per-run ledger for parallel-safe, confirmed cleanup.
 - **v1.0.0**: first release.
 
 ## License

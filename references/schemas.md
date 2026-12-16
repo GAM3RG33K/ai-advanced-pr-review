@@ -106,7 +106,7 @@ Check `pr.headSha` and `planVersion` against the plan you sent. If they differ, 
     {
       "id": "E1",
       "type": "image | video | log",
-      "kind": "real | simulated",
+      "source": "device | emulator | simulator | browser | desktop (image, video) · terminal | api (log)",
       "src": "evidence/T1-loans-list.png (relative to report.json; image and video)",
       "text": "log content (log only)",
       "caption": "What it shows and why it matters",
@@ -125,6 +125,7 @@ Validation enforced by `build.py`:
 - A `fail`, `blocked` or `skipped` test must give a reason.
 - Every linked id must exist; media files must exist and be non-empty.
 - Text that looks like a credential stops the build.
+- Every evidence item needs a `source`. Images and videos must come from a real `device`, `emulator`, `simulator`, `browser` or `desktop` capture. Anything marked simulated, mock, preview or generated stops the build: such files must not exist.
 - Warnings: `pass`/`fail` with no evidence, `high` finding never run, tool with no version or advisory check, plan with no regression case.
 
 `--embed-media` inlines images and videos up to `--max-embed-mb` (default 8) as data URIs so the report is one file. Larger files stay as relative links: ship them next to the report.

@@ -60,7 +60,7 @@ Advisory lookups:
 - Recording: `adb -s <serial> shell screenrecord --time-limit 60 /sdcard/clip.mp4`, then `adb pull`. No audio.
 - Emulator console recording: `adb -s <serial> emu screenrecord start <file>.webm` / `stop` (saved under the AVD's `console_out` folder).
 - If `screencap` returns black frames on an emulator using host GPU, the emulator console can capture the composed frame: `adb -s <serial> emu screenrecord screenshot <dir>`. This subcommand is not in the public documentation: check `adb emu help` on the installed version, and look at the result.
-- Start your own emulator on a free port (`emulator -avd <name> -port 5556`). Host GPU (`-gpu host`) is closer to a real device for media work; software rendering can make codecs stall.
+- Start your own emulator on a free port (`emulator -avd <name> -port <free even port>`), record its serial and pid in the ledger, and stop it with `adb -s <serial> emu kill`. Never `adb kill-server`: it disconnects every other session's devices. Host GPU (`-gpu host`) is closer to a real device for media work; software rendering can make codecs stall.
 - Do not use `-read-only` on a nearly full disk (it copies the image), and do not reinstall over an app on a device you did not start.
 
 **iOS simulator** — Apple, ships with Xcode
@@ -111,7 +111,8 @@ Allowed building blocks: the shell, Python or Node standard library, `curl`, `ad
 
 - [ ] The build under test is this PR's head (verified, not assumed)
 - [ ] Target environment is not production
-- [ ] Devices, browsers and servers in use are ones you started
+- [ ] Devices, browsers and servers in use are ones you started, each recorded in this run's ledger with its exact pid, serial or tab id
+- [ ] Ports, device, browser context and working folder are unique to this run
 - [ ] Test account supplied by the developer; no secrets in flows or logs
 - [ ] Every new tool: official source, exact version, advisory result recorded
 - [ ] A first screenshot was taken **and looked at**
