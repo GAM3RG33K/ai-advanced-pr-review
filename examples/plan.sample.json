@@ -1,0 +1,130 @@
+{
+  "meta": {
+    "title": "Loan reminders",
+    "pr": {
+      "repo": "example-org/bookshelf",
+      "number": 214,
+      "url": "https://github.com/example-org/bookshelf/pull/214",
+      "head": "feat/loan-reminders",
+      "base": "main",
+      "headSha": "3f9c2ab71d04"
+    },
+    "generatedAt": "2026-01-12",
+    "planVersion": 1,
+    "focus": [
+      "Reminder timing across time zones"
+    ]
+  },
+  "cases": [
+    {
+      "id": "T1",
+      "title": "Set a reminder on a loan and see it listed",
+      "kind": "change",
+      "area": "Mobile app",
+      "platform": "Android emulator",
+      "effect": "writes",
+      "environment": "staging, test account",
+      "tools": [
+        "Maestro"
+      ],
+      "why": "Core new behaviour added by `ReminderSheet` and `POST /loans/:id/reminder`.",
+      "steps": [
+        "Log in with the test account",
+        "Open **Loans**, tap the loan for Dune",
+        "Tap **Set reminder**, choose 1 day before, save"
+      ],
+      "expected": "The loan row shows a bell with the reminder date; the API returns 201.",
+      "needs": "A test account with at least one active loan."
+    },
+    {
+      "id": "T2",
+      "title": "Reminder fires at the right local time for a user in another time zone",
+      "kind": "focus",
+      "area": "Backend",
+      "platform": "API",
+      "effect": "writes",
+      "environment": "staging, test account",
+      "tools": [
+        "curl",
+        "project test runner"
+      ],
+      "why": "Developer focus. `scheduleReminder` builds the date with the server time zone (finding F1).",
+      "steps": [
+        "Create a loan due tomorrow for a user whose time zone is `Pacific/Auckland`",
+        "Call the scheduler with a fixed clock",
+        "Read the queued job time"
+      ],
+      "expected": "Job is queued for 09:00 in the user’s zone, not the server’s."
+    },
+    {
+      "id": "T3",
+      "title": "Loans list still loads for accounts with no reminders",
+      "kind": "regression",
+      "area": "Mobile app",
+      "platform": "Android emulator",
+      "effect": "reads",
+      "tools": [
+        "Maestro"
+      ],
+      "why": "The list query now joins `reminders`; an inner join would hide loans without one.",
+      "steps": [
+        "Log in with an account that has loans and no reminders",
+        "Open **Loans**"
+      ],
+      "expected": "All loans are listed, as on `main`."
+    },
+    {
+      "id": "T4",
+      "title": "Old app version ignores the new `reminder` field",
+      "kind": "regression",
+      "area": "Backend",
+      "platform": "API",
+      "effect": "reads",
+      "tools": [
+        "curl"
+      ],
+      "why": "`GET /loans` gained a nested object; the released app parses this response.",
+      "steps": [
+        "Call `GET /loans` with the released app’s version header",
+        "Compare the shape with the response on `main`"
+      ],
+      "expected": "Existing fields are unchanged; the new field is additive."
+    },
+    {
+      "id": "T5",
+      "title": "Reminder cannot be set on a returned loan",
+      "kind": "edge",
+      "area": "Backend",
+      "platform": "API",
+      "effect": "writes",
+      "environment": "staging, test account",
+      "tools": [
+        "curl"
+      ],
+      "why": "No status guard in the new route (finding F2).",
+      "steps": [
+        "Mark a loan returned",
+        "`POST /loans/:id/reminder`"
+      ],
+      "expected": "409 with a clear message; no job queued."
+    },
+    {
+      "id": "T6",
+      "title": "Reminder settings page saves quiet hours",
+      "kind": "change",
+      "area": "Web dashboard",
+      "platform": "Chromium",
+      "effect": "writes",
+      "environment": "staging, test account",
+      "tools": [
+        "Playwright"
+      ],
+      "why": "New settings form in `ReminderSettings.tsx`.",
+      "steps": [
+        "Open **Settings → Reminders**",
+        "Set quiet hours 22:00 to 07:00, save, reload"
+      ],
+      "expected": "Values persist after reload."
+    }
+  ]
+}

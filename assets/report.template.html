@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR review report</title>
+<!--
+  ai-advanced-pr-review · report template
+  Self-contained: no network requests, no external fonts, scripts or styles.
+  Data lives in the <script id="data"> block at the bottom; scripts/build.py fills it.
+  Works as a plain file, as a Claude artifact, or as a ChatGPT canvas/asset.
+-->
+<style>
+:root{
+  --bg:#f6f5f1;--surface:#ffffff;--sunk:#efede7;--ink:#1c1b18;--muted:#625f57;--line:#dcd8cd;
+  --accent:#1f4fbf;--accent-ink:#ffffff;
+  --high:#b3261e;--high-bg:#fbe9e7;--medium:#9a5b00;--medium-bg:#fdf0d5;--low:#3d5a80;--low-bg:#e6edf5;--info:#5c5a55;--info-bg:#ecebe6;
+  --pass:#1b6e3c;--pass-bg:#e3f3e8;--fail:#b3261e;--fail-bg:#fbe9e7;--blocked:#7a4b00;--blocked-bg:#fdf0d5;--skipped:#5c5a55;--skipped-bg:#ecebe6;
+  --radius:10px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#15151a;--surface:#1e1e25;--sunk:#26262f;--ink:#ecebe6;--muted:#a3a09a;--line:#34343f;
+  --accent:#8fb0ff;--accent-ink:#0d1020;
+  --high:#ff8a80;--high-bg:#3a1d1b;--medium:#ffc166;--medium-bg:#3a2c12;--low:#9dbbe0;--low-bg:#1d2a3a;--info:#b5b2aa;--info-bg:#2a2a31;
+  --pass:#7fd6a0;--pass-bg:#16301f;--fail:#ff8a80;--fail-bg:#3a1d1b;--blocked:#ffc166;--blocked-bg:#3a2c12;--skipped:#b5b2aa;--skipped-bg:#2a2a31;
+}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);-webkit-text-size-adjust:100%}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:1.7rem;font-weight:650;letter-spacing:-.01em}
+h2{font-size:1.15rem;font-weight:650}
+h3{font-size:1rem;font-weight:650}
+p{margin:.5em 0}
+a{color:var(--accent)}
+code,pre{font-family:var(--mono);font-size:.86em}
+code{background:var(--sunk);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;margin:.7em 0;line-height:1.45}
+pre code{background:none;padding:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* header */
+header.top{padding:28px 0 18px}
+.kicker{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.prline{color:var(--muted);font-size:.92rem;margin-top:6px;overflow-wrap:anywhere}
+.verdict{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--muted);border-radius:var(--radius);padding:14px 16px;margin-top:18px}
+.verdict[data-v="approve"]{border-left-color:var(--pass)}
+.verdict[data-v="approve-with-changes"]{border-left-color:var(--medium)}
+.verdict[data-v="changes-required"],.verdict[data-v="blocked"]{border-left-color:var(--high)}
+.verdict b.v{display:block;font-size:1.05rem}
+.verdict ul{margin:.4em 0 0;padding-left:1.1em}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;min-width:0}
+.tile b{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums;line-height:1.2}
+.tile span{color:var(--muted);font-size:.84rem;overflow-wrap:anywhere}
+.tile .split{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:.8rem}
+details.meta{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:8px 14px}
+details.meta summary{cursor:pointer;font-weight:600;padding:4px 0}
+.kv{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:4px 14px;font-size:.92rem;margin:8px 0}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+
+/* tabs */
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin-top:18px}
+.tablist{display:flex;gap:4px;overflow-x:auto}
+.tab{border:0;background:none;padding:12px 14px;border-bottom:3px solid transparent;cursor:pointer;color:var(--muted);font-weight:600;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab .n{font-variant-numeric:tabular-nums;font-weight:500;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--sunk);font-size:.82rem}
+section.panel{padding:18px 0 60px}
+section.panel[hidden]{display:none}
+
+/* shared */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:5px 12px;font-size:.86rem;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.badge{display:inline-block;font-size:.74rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;border-radius:5px;padding:2px 7px;white-space:nowrap}
+.b-high{color:var(--high);background:var(--high-bg)}.b-medium{color:var(--medium);background:var(--medium-bg)}
+.b-low{color:var(--low);background:var(--low-bg)}.b-info{color:var(--info);background:var(--info-bg)}
+.b-pass{color:var(--pass);background:var(--pass-bg)}.b-fail{color:var(--fail);background:var(--fail-bg)}
+.b-blocked{color:var(--blocked);background:var(--blocked-bg)}.b-skipped{color:var(--skipped);background:var(--skipped-bg)}
+.tag{display:inline-block;font-size:.78rem;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--muted);white-space:nowrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:12px;scroll-margin-top:64px}
+.card .head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.card .id{font-family:var(--mono);font-size:.84rem;color:var(--muted)}
+.where{font-family:var(--mono);font-size:.82rem;color:var(--muted);overflow-wrap:anywhere;margin:2px 0 8px}
+.fix{border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:.8em 0}
+.links{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:.86rem;color:var(--muted)}
+.link{border:1px solid var(--line);background:var(--sunk);border-radius:6px;padding:2px 8px;font-family:var(--mono);font-size:.8rem;cursor:pointer;color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 12px;font-size:.88rem;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.status{font-size:.84rem;color:var(--muted)}
+textarea{width:100%;min-height:76px;font:inherit;font-size:.92rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px;resize:vertical}
+.empty{color:var(--muted);padding:24px 0;text-align:center}
+ol.steps{margin:.4em 0;padding-left:1.3em}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-top:8px}
+.cmp div{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:.92rem;min-width:0;overflow-wrap:anywhere}
+.cmp small{display:block;color:var(--muted);font-weight:600;margin-bottom:2px}
+.reason{margin:.5em 0;font-weight:500}
+
+/* evidence */
+.group{margin-bottom:26px}
+.group h3{margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.grid.wide{grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+figure{margin:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:8px;scroll-margin-top:64px;min-width:0}
+figure img,figure video{display:block;width:100%;height:auto;border-radius:6px;background:var(--sunk)}
+figure button.zoom{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+figure pre{max-height:220px;margin:0;font-size:.78em}
+figcaption{font-size:.84rem;margin-top:8px;overflow-wrap:anywhere}
+figcaption .row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px;align-items:center}
+.sim{color:var(--medium);background:var(--medium-bg)}
+dialog{border:0;padding:0;background:transparent;max-width:96vw;max-height:96vh}
+dialog::backdrop{background:rgba(0,0,0,.8)}
+dialog img{max-width:96vw;max-height:88vh;display:block;border-radius:8px}
+dialog p{color:#fff;text-align:center;margin:8px 0 0;font-size:.9rem}
+dialog button{position:fixed;top:14px;right:16px;border:0;border-radius:8px;padding:8px 12px;cursor:pointer;background:#fff;color:#000}
+footer{color:var(--muted);font-size:.82rem;padding:0 0 40px}
+@media print{.tabs,.actions,textarea,.bar{display:none!important}section.panel[hidden]{display:block}body{background:#fff}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="kicker" id="kicker">Pull request review and test report</div>
+    <h1 id="title"></h1>
+    <div class="prline" id="prline"></div>
+    <div class="verdict" id="verdict"><div><b class="v" id="verdict-label"></b><span id="verdict-headline"></span><ul id="verdict-points"></ul></div></div>
+    <div class="tiles" id="tiles"></div>
+    <details class="meta"><summary>Scope, environment and tools</summary><div id="meta"></div></details>
+  </header>
+</div>
+
+<div class="tabs"><div class="wrap">
+  <div class="tablist" role="tablist" aria-label="Report sections">
+    <button class="tab" role="tab" id="tab-review" aria-controls="panel-review" aria-selected="true">Review<span class="n" id="n-review"></span></button>
+    <button class="tab" role="tab" id="tab-tests" aria-controls="panel-tests" aria-selected="false" tabindex="-1">Test cases<span class="n" id="n-tests"></span></button>
+    <button class="tab" role="tab" id="tab-evidence" aria-controls="panel-evidence" aria-selected="false" tabindex="-1">Evidence<span class="n" id="n-evidence"></span></button>
+  </div>
+</div></div>
+
+<div class="wrap">
+  <section class="panel" role="tabpanel" id="panel-review" aria-labelledby="tab-review">
+    <div class="bar" id="review-filters"></div>
+    <div id="findings"></div>
+    <div class="card" id="notes-export" hidden>
+      <h3>Notes for the agent</h3>
+      <p class="status">Notes you type on findings stay in this browser. Copy them and paste into the chat so the agent can act on them.</p>
+      <div class="actions"><button class="btn primary" type="button" id="copy-notes">Copy all notes</button><span class="status" id="copy-notes-msg" role="status"></span></div>
+    </div>
+  </section>
+
+  <section class="panel" role="tabpanel" id="panel-tests" aria-labelledby="tab-tests" hidden>
+    <div class="bar" id="test-filters"></div>
+    <div id="tests"></div>
+  </section>
+
+  <section class="panel" role="tabpanel" id="panel-evidence" aria-labelledby="tab-evidence" hidden>
+    <div class="bar" id="evidence-filters"></div>
+    <div id="evidence"></div>
+  </section>
+
+  <footer id="footer"></footer>
+</div>
+
+<dialog id="lightbox" aria-label="Enlarged evidence"><button type="button" id="lightbox-close">Close</button><img id="lightbox-img" alt=""><p id="lightbox-cap"></p></dialog>
+
+<script type="application/json" id="data">/*REPORT_DATA*/{}</script>
+<script>
+(function(){
+"use strict";
+var D = JSON.parse(document.getElementById("data").textContent || "{}");
+var meta = D.meta || {}, summary = D.summary || {};
+var findings = D.findings || [], tests = D.tests || [], evidence = D.evidence || [];
+var $ = function(id){ return document.getElementById(id); };
+var SEV = ["high","medium","low","info"];
+var TST = ["fail","blocked","pass","skipped"];
+var VERDICT = {"approve":"Ready to merge","approve-with-changes":"Mergeable after small changes","changes-required":"Changes required before merge","blocked":"Review blocked"};
+var FSTATUS = {"confirmed-by-run":"Confirmed by a real run","new-from-run":"Found during the real run","read-only":"From reading the code, not run","disproved":"Disproved by the real run"};
+var KIND = {"change":"Changed behaviour","regression":"Regression check","finding-check":"Checks a finding","edge":"Edge case","focus":"Developer focus"};
+
+function el(tag, attrs, kids){
+  var n = document.createElement(tag), k;
+  if (attrs) for (k in attrs) {
+    if (attrs[k] == null || attrs[k] === false) continue;
+    if (k === "text") n.textContent = attrs[k];
+    else if (k === "class") n.className = attrs[k];
+    else if (k.slice(0,2) === "on") n.addEventListener(k.slice(2), attrs[k]);
+    else n.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+  }
+  (kids || []).forEach(function(c){ if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+  return n;
+}
+/* Text fields support only `code` and **bold**; everything else is shown literally. */
+function rich(text){
+  var frag = document.createDocumentFragment();
+  String(text == null ? "" : text).split(/\n{2,}/).forEach(function(par){
+    if (!par.trim()) return;
+    var lines = par.split("\n"), isList = lines.every(function(l){ return /^\s*[-*]\s+/.test(l); });
+    var host = el(isList ? "ul" : "p");
+    (isList ? lines : [par]).forEach(function(chunk){
+      var target = isList ? el("li") : host;
+      chunk.replace(/^\s*[-*]\s+/, isList ? "" : "$&").split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).forEach(function(part){
+        if (!part) return;
+        if (part.charAt(0) === "`" && part.length > 2) target.appendChild(el("code", {text: part.slice(1,-1)}));
+        else if (part.slice(0,2) === "**" && part.length > 4) target.appendChild(el("b", {text: part.slice(2,-2)}));
+        else target.appendChild(document.createTextNode(part));
+      });
+      if (isList) host.appendChild(target);
+    });
+    frag.appendChild(host);
+  });
+  return frag;
+}
+function safeUrl(u){ return /^(https?:|#|\.{0,2}\/|[\w.-]+\/|data:(image|video)\/)/i.test(String(u||"")) ? u : null; }
+function count(list, key){ var c = {}; list.forEach(function(x){ c[x[key]] = (c[x[key]]||0)+1; }); return c; }
+function byId(list){ var m = {}; list.forEach(function(x){ m[x.id] = x; }); return m; }
+var F = byId(findings), T = byId(tests), E = byId(evidence);
+
+/* ---------- header ---------- */
+document.title = (meta.title || "PR review") + " · review report";
+$("title").textContent = meta.title || "Pull request review";
+var pr = meta.pr || {}, bits = [];
+if (pr.repo) bits.push(pr.repo);
+if (pr.number != null) bits.push("#" + pr.number);
+if (pr.head && pr.base) bits.push(pr.head + " → " + pr.base);
+if (pr.headSha) bits.push("at " + String(pr.headSha).slice(0,9));
+if (meta.generatedAt) bits.push("reviewed " + meta.generatedAt);
+var prline = $("prline"); prline.textContent = bits.join(" · ");
+if (safeUrl(pr.url)) { prline.appendChild(document.createTextNode(" · ")); prline.appendChild(el("a", {href: pr.url, text: "Open pull request", rel: "noopener"})); }
+
+$("verdict").setAttribute("data-v", summary.verdict || "");
+$("verdict-label").textContent = VERDICT[summary.verdict] || "Summary";
+$("verdict-headline").textContent = summary.headline || "";
+(summary.points || []).forEach(function(p){ var li = el("li"); li.appendChild(rich(p)); $("verdict-points").appendChild(li); });
+
+var fc = count(findings.filter(function(f){ return f.status !== "disproved"; }), "severity"), tc = count(tests, "status");
+function tile(big, label, split){
+  var t = el("div", {class:"tile"}, [el("b", {text: String(big)}), el("span", {text: label})]);
+  if (split && split.length) t.appendChild(el("div", {class:"split"}, split));
+  $("tiles").appendChild(t);
+}
+tile(findings.filter(function(f){ return f.status !== "disproved"; }).length, "open findings",
+  SEV.filter(function(s){ return fc[s]; }).map(function(s){ return el("span", {class:"badge b-"+s, text: fc[s]+" "+s}); }));
+tile(tests.length ? (tc.pass||0) + " / " + tests.length : "0", "test cases passed",
+  TST.filter(function(s){ return tc[s]; }).map(function(s){ return el("span", {class:"badge b-"+s, text: tc[s]+" "+s}); }));
+var real = evidence.filter(function(e){ return e.kind !== "simulated"; }).length;
+tile(evidence.length, "evidence items", evidence.length ? [el("span", {class:"tag", text: real + " from real runs"})].concat(evidence.length-real ? [el("span", {class:"badge sim", text: (evidence.length-real)+" simulated"})] : []) : []);
+if (meta.scope && meta.scope.files != null) tile(meta.scope.files, "files changed", [el("span", {class:"tag", text: "+" + (meta.scope.additions||0) + " −" + (meta.scope.deletions||0)})]);
+
+(function(){
+  var m = $("meta"), env = meta.environment || {}, dl = el("dl", {class:"kv"});
+  function kv(k, v){ if (v == null || v === "" || (Array.isArray(v) && !v.length)) return; dl.appendChild(el("dt", {text:k})); dl.appendChild(el("dd", {text: Array.isArray(v) ? v.join(", ") : String(v)})); }
+  kv("Reviewed by", meta.reviewer); kv("Developer focus", meta.focus); kv("Target", env.target); kv("Build", env.build);
+  kv("Backend / API", env.api); kv("Devices / browsers", env.devices); kv("Test data", env.data); kv("Left behind", env.leftBehind);
+  kv("Not run", summary.notRun);
+  m.appendChild(dl);
+  var areas = (meta.scope && meta.scope.areas) || [];
+  if (areas.length) {
+    m.appendChild(el("h3", {text:"Change by area"}));
+    var tb = el("tbody"); areas.forEach(function(a){ tb.appendChild(el("tr", null, [el("td",{text:a.name}), el("td",{text:String(a.files||0)}), el("td",{text:"+"+(a.additions||0)+" −"+(a.deletions||0)}), el("td",{text:a.note||""})])); });
+    m.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Area","Files","Lines","Note"].map(function(h){ return el("th",{text:h}); }))]), tb]));
+  }
+  var tools = meta.tools || [];
+  if (tools.length) {
+    m.appendChild(el("h3", {text:"Tools used", style:"margin-top:14px"}));
+    var tb2 = el("tbody"); tools.forEach(function(t){ tb2.appendChild(el("tr", null, [el("td",{text:t.name}), el("td",{text:t.version||""}), el("td",{text:t.source||""}), el("td",{text:t.advisoryCheck||"not checked"})])); });
+    m.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Tool","Version","Installed from","Advisory check"].map(function(h){ return el("th",{text:h}); }))]), tb2]));
+  }
+  var base = meta.baseline || [];
+  if (base.length) {
+    m.appendChild(el("h3", {text:"Baseline checks", style:"margin-top:14px"}));
+    var tb3 = el("tbody"); base.forEach(function(b){ tb3.appendChild(el("tr", null, [el("td",{text:b.check}), el("td",{text:b.head||""}), el("td",{text:b.base||""}), el("td",{text:b.note||""})])); });
+    m.appendChild(el("table", null, [el("thead", null, [el("tr", null, ["Check","PR head","Base branch","Note"].map(function(h){ return el("th",{text:h}); }))]), tb3]));
+  }
+})();
+$("footer").textContent = "Generated by ai-advanced-pr-review" + (meta.skillVersion ? " v" + meta.skillVersion : "") + ". Findings marked “from reading the code” were not exercised; treat them as leads, not facts.";
+
+/* ---------- tabs ---------- */
+var TABS = ["review","tests","evidence"];
+function show(name, focus){
+  TABS.forEach(function(t){
+    var on = t === name, b = $("tab-"+t);
+    b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1;
+    $("panel-"+t).hidden = !on; if (on && focus) b.focus();
+  });
+}
+TABS.forEach(function(t, i){
+  var b = $("tab-"+t);
+  b.addEventListener("click", function(){ show(t); try { history.replaceState(null, "", "#"+t); } catch(e){} });
+  b.addEventListener("keydown", function(ev){
+    var d = ev.key === "ArrowRight" ? 1 : ev.key === "ArrowLeft" ? -1 : 0;
+    if (ev.key === "Home") { show(TABS[0], true); ev.preventDefault(); }
+    else if (ev.key === "End") { show(TABS[2], true); ev.preventDefault(); }
+    else if (d) { show(TABS[(i+d+3)%3], true); ev.preventDefault(); }
+  });
+});
+$("n-review").textContent = findings.length; $("n-tests").textContent = tests.length; $("n-evidence").textContent = evidence.length;
+
+function jump(id){
+  var tab = F[id] ? "review" : T[id] ? "tests" : E[id] ? "evidence" : null;
+  if (!tab) return;
+  show(tab);
+  var node = document.getElementById("item-"+id);
+  if (node) { node.hidden = false; node.scrollIntoView({block:"start"}); node.focus({preventScroll:true}); }
+}
+function linkRow(label, ids){
+  ids = (ids || []).filter(function(i){ return F[i] || T[i] || E[i]; });
+  if (!ids.length) return null;
+  return el("div", {class:"links"}, [el("span", {text: label})].concat(ids.map(function(i){
+    return el("button", {class:"link", type:"button", text:i, title:(F[i]||T[i]||E[i]).title || (E[i]||{}).caption || i, onclick:function(){ jump(i); }});
+  })));
+}
+function filterBar(host, options, onChange){
+  var cur = "all";
+  options.forEach(function(o){
+    host.appendChild(el("button", {class:"chip", type:"button", "aria-pressed": o.key === "all" ? "true" : "false", text: o.label, onclick:function(){
+      cur = o.key; Array.prototype.forEach.call(host.children, function(c){ c.setAttribute("aria-pressed", "false"); });
+      this.setAttribute("aria-pressed", "true"); onChange(cur);
+    }}));
+  });
+}
+function copy(text, msgNode){
+  function done(ok){ msgNode.textContent = ok ? "Copied." : "Copy failed; select the text and copy by hand."; setTimeout(function(){ msgNode.textContent = ""; }, 4000); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ done(true); }, fallback); else fallback();
+  function fallback(){ var ta = el("textarea"); ta.value = text; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch(e){} ta.remove(); done(ok); }
+}
+
+/* ---------- notes (browser only) ---------- */
+var KEY = "aapr-notes:" + (pr.repo||"") + "#" + (pr.number||"") + "@" + (pr.headSha||"");
+var notes = {};
+try { notes = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch(e){}
+function saveNotes(){ try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch(e){} $("notes-export").hidden = !Object.keys(notes).length; }
+$("copy-notes").addEventListener("click", function(){
+  copy(JSON.stringify({type:"aapr-report-notes", pr:{repo:pr.repo, number:pr.number, headSha:pr.headSha}, notes:notes}, null, 2), $("copy-notes-msg"));
+});
+
+/* ---------- review ---------- */
+function commentFor(f){
+  if (f.comment) return f.comment;
+  var out = "**" + f.title + "** (" + f.severity + ")\n\n" + (f.body || "");
+  if (f.fix) out += "\n\n**Suggested fix:** " + f.fix;
+  return out;
+}
+function renderFindings(filter){
+  var host = $("findings"); host.textContent = "";
+  var list = findings.slice().sort(function(a,b){
+    var da = a.status === "disproved" ? 1 : 0, db = b.status === "disproved" ? 1 : 0;
+    return da - db || SEV.indexOf(a.severity) - SEV.indexOf(b.severity);
+  }).filter(function(f){ return filter === "all" || f.severity === filter || f.area === filter || f.status === filter; });
+  if (!list.length) { host.appendChild(el("p", {class:"empty", text: findings.length ? "Nothing matches this filter." : "No findings."})); return; }
+  list.forEach(function(f){
+    var w = f.where || {}, loc = w.path ? w.path + (w.line ? ":" + w.line : "") : "";
+    var msg = el("span", {class:"status", role:"status"});
+    var ta = el("textarea", {"aria-label":"Note for the agent about " + f.id, placeholder:"Note for the agent: answer a question, ask for a fix, or say why this is not an issue."});
+    ta.value = notes[f.id] || ""; ta.hidden = !notes[f.id];
+    ta.addEventListener("input", function(){ if (ta.value.trim()) notes[f.id] = ta.value; else delete notes[f.id]; saveNotes(); });
+    var card = el("article", {class:"card", id:"item-"+f.id, tabindex:"-1"}, [
+      el("div", {class:"head"}, [
+        el("span", {class:"badge b-"+f.severity, text: f.status === "disproved" ? "withdrawn" : f.severity}),
+        el("span", {class:"id", text:f.id}), f.area ? el("span", {class:"tag", text:f.area}) : null,
+        el("span", {class:"tag", text: FSTATUS[f.status] || f.status || "Status not recorded"})
+      ]),
+      el("h3", {text:f.title}),
+      loc ? el("div", {class:"where"}, safeUrl(w.url) ? [el("a", {href:w.url, rel:"noopener", text:loc})] : [loc]) : null
+    ]);
+    card.appendChild(rich(f.body));
+    if (f.code) card.appendChild(el("pre", null, [el("code", {text:f.code})]));
+    if (f.fix) { var fx = el("div", {class:"fix"}, [el("b", {text:"Suggested fix"})]); fx.appendChild(rich(f.fix)); card.appendChild(fx); }
+    var l1 = linkRow("Test cases:", f.tests), l2 = linkRow("Evidence:", f.evidence); if (l1) card.appendChild(l1); if (l2) card.appendChild(l2);
+    card.appendChild(el("div", {class:"actions"}, [
+      el("button", {class:"btn", type:"button", text:"Copy as PR comment", onclick:function(){ copy(commentFor(f), msg); }}),
+      el("button", {class:"btn", type:"button", text:"Note for the agent", onclick:function(){ ta.hidden = !ta.hidden; if (!ta.hidden) ta.focus(); }}),
+      msg
+    ]));
+    card.appendChild(ta);
+    host.appendChild(card);
+  });
+}
+(function(){
+  var areas = Object.keys(count(findings, "area")).filter(function(a){ return a && a !== "undefined"; });
+  var opts = [{key:"all", label:"All " + findings.length}];
+  SEV.forEach(function(s){ var n = findings.filter(function(f){ return f.severity === s; }).length; if (n) opts.push({key:s, label:s.charAt(0).toUpperCase()+s.slice(1)+" "+n}); });
+  areas.forEach(function(a){ opts.push({key:a, label:a}); });
+  if (findings.some(function(f){ return f.status === "read-only"; })) opts.push({key:"read-only", label:"Not run"});
+  filterBar($("review-filters"), opts, renderFindings); renderFindings("all"); saveNotes();
+})();
+
+/* ---------- tests ---------- */
+function renderTests(filter){
+  var host = $("tests"); host.textContent = "";
+  var list = tests.slice().sort(function(a,b){ return TST.indexOf(a.status) - TST.indexOf(b.status); })
+    .filter(function(t){ return filter === "all" || t.status === filter || t.kind === filter; });
+  if (!list.length) { host.appendChild(el("p", {class:"empty", text: tests.length ? "Nothing matches this filter." : "No test cases were run."})); return; }
+  list.forEach(function(t){
+    var card = el("article", {class:"card", id:"item-"+t.id, tabindex:"-1"}, [
+      el("div", {class:"head"}, [
+        el("span", {class:"badge b-"+t.status, text:t.status}), el("span", {class:"id", text:t.id}),
+        t.kind ? el("span", {class:"tag", text: KIND[t.kind] || t.kind}) : null,
+        t.platform ? el("span", {class:"tag", text:t.platform}) : null, t.area ? el("span", {class:"tag", text:t.area}) : null,
+        t.origin === "user" ? el("span", {class:"tag", text:"Requested by developer"}) : null
+      ]),
+      el("h3", {text:t.title})
+    ]);
+    if (t.reason) { var r = el("div", {class:"reason"}); r.appendChild(rich(t.reason)); card.appendChild(r); }
+    if (t.steps && t.steps.length) {
+      var d = el("details", null, [el("summary", {text:"Steps (" + t.steps.length + ")"})]), ol = el("ol", {class:"steps"});
+      t.steps.forEach(function(s){ var li = el("li"); li.appendChild(rich(s)); ol.appendChild(li); }); d.appendChild(ol); card.appendChild(d);
+    }
+    if (t.expected || t.actual) card.appendChild(el("div", {class:"cmp"}, [
+      t.expected ? el("div", null, [el("small", {text:"Expected"}), t.expected]) : null,
+      t.actual ? el("div", null, [el("small", {text:"Actual"}), t.actual]) : null
+    ]));
+    var l1 = linkRow("Findings:", t.findings), l2 = linkRow("Evidence:", t.evidence); if (l1) card.appendChild(l1); if (l2) card.appendChild(l2);
+    host.appendChild(card);
+  });
+}
+(function(){
+  var opts = [{key:"all", label:"All " + tests.length}], c = count(tests, "status"), k = count(tests, "kind");
+  TST.forEach(function(s){ if (c[s]) opts.push({key:s, label:s.charAt(0).toUpperCase()+s.slice(1)+" "+c[s]}); });
+  Object.keys(KIND).forEach(function(x){ if (k[x]) opts.push({key:x, label:KIND[x]}); });
+  filterBar($("test-filters"), opts, renderTests); renderTests("all");
+})();
+
+/* ---------- evidence ---------- */
+var box = $("lightbox");
+$("lightbox-close").addEventListener("click", function(){ box.close(); });
+box.addEventListener("click", function(ev){ if (ev.target === box) box.close(); });
+function renderEvidence(filter){
+  var host = $("evidence"); host.textContent = "";
+  var list = evidence.filter(function(e){ return filter === "all" || e.type === filter || e.kind === filter || (filter === "real" && e.kind !== "simulated"); });
+  if (!list.length) { host.appendChild(el("p", {class:"empty", text: evidence.length ? "Nothing matches this filter." : "No evidence was collected."})); return; }
+  var groups = [], seen = {};
+  list.forEach(function(e){ var g = e.test && T[e.test] ? e.test : "_"; if (!seen[g]) { seen[g] = {key:g, items:[]}; groups.push(seen[g]); } seen[g].items.push(e); });
+  groups.forEach(function(g){
+    var t = T[g.key], head = el("h3", null, t ? [el("span", {class:"badge b-"+t.status, text:t.status}), el("button", {class:"link", type:"button", text:t.id, onclick:function(){ jump(t.id); }}), t.title] : ["General"]);
+    var wide = g.items.some(function(e){ return e.layout === "wide" || e.type === "log"; });
+    var grid = el("div", {class:"grid" + (wide ? " wide" : "")});
+    g.items.forEach(function(e){
+      var src = safeUrl(e.src), media;
+      if (e.type === "video") media = src ? el("video", {controls:true, preload:"metadata", src:src, "aria-label":e.caption||e.id}) : el("p", {class:"status", text:"Video not embedded: " + (e.src||"")});
+      else if (e.type === "log") media = el("pre", null, [el("code", {text:e.text || ""})]);
+      else media = src ? el("button", {class:"zoom", type:"button", "aria-label":"Enlarge " + (e.caption||e.id), onclick:function(){ $("lightbox-img").src = src; $("lightbox-img").alt = e.alt||e.caption||""; $("lightbox-cap").textContent = e.id + " · " + (e.caption||""); box.showModal(); }}, [el("img", {src:src, alt:e.alt||e.caption||e.id, loading:"lazy"})]) : el("p", {class:"status", text:"Image missing: " + (e.src||"")});
+      grid.appendChild(el("figure", {id:"item-"+e.id, tabindex:"-1"}, [media, el("figcaption", null, [
+        el("div", {class:"row"}, [el("span", {class:"id", text:e.id}), e.kind === "simulated" ? el("span", {class:"badge sim", text:"simulated"}) : el("span", {class:"tag", text:"real run"}), e.platform ? el("span", {class:"tag", text:e.platform}) : null]),
+        e.caption || ""
+      ])]));
+    });
+    host.appendChild(el("div", {class:"group"}, [head, grid]));
+  });
+}
+(function(){
+  var opts = [{key:"all", label:"All " + evidence.length}], c = count(evidence, "type");
+  [["image","Screenshots"],["video","Videos"],["log","Logs"]].forEach(function(x){ if (c[x[0]]) opts.push({key:x[0], label:x[1]+" "+c[x[0]]}); });
+  if (evidence.some(function(e){ return e.kind === "simulated"; })) { opts.push({key:"real", label:"Real runs only"}); opts.push({key:"simulated", label:"Simulated"}); }
+  filterBar($("evidence-filters"), opts, renderEvidence); renderEvidence("all");
+})();
+
+var h = (location.hash || "").slice(1);
+if (TABS.indexOf(h) >= 0) show(h); else if (h) jump(h.replace(/^item-/, ""));
+})();
+</script>
+</body>
+</html>

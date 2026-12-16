@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test plan review</title>
+<!--
+  ai-advanced-pr-review · test plan review template
+  Self-contained: no network requests. Decisions stay in this browser until exported.
+  Data lives in the <script id="data"> block at the bottom; scripts/build.py fills it.
+-->
+<style>
+:root{
+  --bg:#f6f5f1;--surface:#ffffff;--sunk:#efede7;--ink:#1c1b18;--muted:#625f57;--line:#dcd8cd;
+  --accent:#1f4fbf;--accent-ink:#ffffff;--ok:#1b6e3c;--ok-bg:#e3f3e8;--warn:#9a5b00;--warn-bg:#fdf0d5;--bug:#b3261e;--bug-bg:#fbe9e7;--drop:#5c5a55;--drop-bg:#ecebe6;
+  --radius:10px;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#15151a;--surface:#1e1e25;--sunk:#26262f;--ink:#ecebe6;--muted:#a3a09a;--line:#34343f;
+  --accent:#8fb0ff;--accent-ink:#0d1020;--ok:#7fd6a0;--ok-bg:#16301f;--warn:#ffc166;--warn-bg:#3a2c12;--bug:#ff8a80;--bug-bg:#3a1d1b;--drop:#b5b2aa;--drop-bg:#2a2a31;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);padding-bottom:110px}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px}
+h1,h2,h3{line-height:1.2;margin:0;text-wrap:balance}
+h1{font-size:1.6rem;font-weight:650}h2{font-size:1.1rem;font-weight:650;margin:26px 0 10px}h3{font-size:1rem;font-weight:650}
+p{margin:.5em 0}
+code{font-family:var(--mono);font-size:.86em;background:var(--sunk);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+button,textarea,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{padding:28px 0 6px}
+.kicker{font-size:.8rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.sub{color:var(--muted);font-size:.94rem;overflow-wrap:anywhere}
+.how{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin-top:16px}
+.how ol{margin:.3em 0;padding-left:1.3em}
+.card{background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:12px}
+.card[data-d="approve"]{border-left-color:var(--ok)}.card[data-d="improve"]{border-left-color:var(--warn)}
+.card[data-d="bug"]{border-left-color:var(--bug)}.card[data-d="drop"]{border-left-color:var(--drop);opacity:.75}
+.head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.id{font-family:var(--mono);font-size:.84rem;color:var(--muted)}
+.tag{display:inline-block;font-size:.78rem;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--muted);white-space:nowrap}
+.tag.write{color:var(--warn);border-color:var(--warn)}
+.why{color:var(--muted);font-size:.92rem}
+ol.steps{margin:.4em 0;padding-left:1.3em}
+.exp{background:var(--sunk);border-radius:8px;padding:8px 10px;font-size:.92rem;margin-top:8px;overflow-wrap:anywhere}
+.exp small{display:block;color:var(--muted);font-weight:600}
+fieldset{border:0;padding:0;margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+legend{font-size:.84rem;color:var(--muted);padding:0;margin-bottom:6px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.opt span{display:block;border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.88rem;background:var(--surface)}
+.opt input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.opt input:checked+span{font-weight:650}
+.opt.approve input:checked+span{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
+.opt.improve input:checked+span{background:var(--warn-bg);color:var(--warn);border-color:var(--warn)}
+.opt.bug input:checked+span{background:var(--bug-bg);color:var(--bug);border-color:var(--bug)}
+.opt.drop input:checked+span{background:var(--drop-bg);color:var(--drop);border-color:var(--drop)}
+textarea{width:100%;min-height:72px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:10px;font-size:.93rem;resize:vertical}
+label.lbl{display:block;font-size:.84rem;color:var(--muted);margin-top:10px}
+.hint{font-size:.84rem;color:var(--muted);margin-top:4px}
+.need{color:var(--bug);font-size:.84rem;margin-top:4px}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:8px 14px;font-size:.92rem;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:10px 0;z-index:5}
+.dock .wrap{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dock .tally{font-size:.9rem;color:var(--muted);margin-right:auto}
+.status{font-size:.86rem;color:var(--muted)}
+#out{display:none;margin-top:10px;font-family:var(--mono);font-size:.8rem;min-height:160px}
+.added{display:flex;gap:8px;align-items:flex-start;background:var(--sunk);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:.92rem}
+.added span{flex:1;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Test plan for review · nothing has been run yet</div>
+    <h1 id="title"></h1>
+    <p class="sub" id="sub"></p>
+    <div class="how">
+      <b>How this works</b>
+      <ol>
+        <li>Read the cases. Press <b>Approve all</b> if the plan is right, or decide case by case.</li>
+        <li><b>Improve test</b>: the case is wrong or thin; say what to change. <b>It is a bug</b>: the behaviour described is a defect to fix in the code, so the agent must not rewrite the test to match it. <b>Drop</b>: do not run it.</li>
+        <li>Add focus notes or extra cases at the bottom, then press <b>Copy decisions</b> and paste them into the chat (or download the file and give the agent its path).</li>
+      </ol>
+    </div>
+  </header>
+
+  <div id="focus-shown"></div>
+  <div id="cases"></div>
+
+  <h2>Focus and extra cases</h2>
+  <div class="card">
+    <label class="lbl" for="focus">What should testing focus on? (areas, risks, devices, accounts, things to leave alone)</label>
+    <textarea id="focus" placeholder="Example: concentrate on the checkout retry path; do not touch the shared staging tenant; test on a small Android screen."></textarea>
+    <label class="lbl" for="new-case">Add a case the plan is missing</label>
+    <textarea id="new-case" placeholder="Describe what to test and what you expect to see."></textarea>
+    <div style="margin-top:8px"><button class="btn" type="button" id="add-case">Add case</button></div>
+    <div id="added"></div>
+  </div>
+  <textarea id="out" readonly aria-label="Decisions as JSON"></textarea>
+</div>
+
+<div class="dock"><div class="wrap">
+  <span class="tally" id="tally" role="status"></span>
+  <button class="btn" type="button" id="approve-all">Approve all</button>
+  <button class="btn" type="button" id="download">Download decisions.json</button>
+  <button class="btn primary" type="button" id="copy">Copy decisions</button>
+  <span class="status" id="msg" role="status"></span>
+</div></div>
+
+<script type="application/json" id="data">/*PLAN_DATA*/{}</script>
+<script>
+(function(){
+"use strict";
+var D = JSON.parse(document.getElementById("data").textContent || "{}");
+var meta = D.meta || {}, cases = D.cases || [], pr = meta.pr || {};
+var $ = function(id){ return document.getElementById(id); };
+var KIND = {"change":"Changed behaviour","regression":"Regression check","finding-check":"Checks a review finding","edge":"Edge case","focus":"Developer focus"};
+var DEC = [["approve","Approve"],["improve","Improve test"],["bug","It is a bug, fix the code"],["drop","Drop"]];
+var NEEDS_NOTE = {improve:"Say what to change in this test.", bug:"Say what the correct behaviour is, so the fix can be checked."};
+
+function el(tag, attrs, kids){
+  var n = document.createElement(tag), k;
+  if (attrs) for (k in attrs) {
+    if (attrs[k] == null || attrs[k] === false) continue;
+    if (k === "text") n.textContent = attrs[k]; else if (k === "class") n.className = attrs[k];
+    else if (k.slice(0,2) === "on") n.addEventListener(k.slice(2), attrs[k]); else n.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+  }
+  (kids || []).forEach(function(c){ if (c != null) n.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+  return n;
+}
+function inline(text, host){
+  String(text == null ? "" : text).split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/).forEach(function(part){
+    if (!part) return;
+    if (part.charAt(0) === "`" && part.length > 2) host.appendChild(el("code", {text: part.slice(1,-1)}));
+    else if (part.slice(0,2) === "**" && part.length > 4) host.appendChild(el("b", {text: part.slice(2,-2)}));
+    else host.appendChild(document.createTextNode(part));
+  });
+  return host;
+}
+
+var KEY = "aapr-plan:" + (pr.repo||"") + "#" + (pr.number||"") + "@" + (pr.headSha||"") + ":" + (meta.planVersion||1);
+var S = {cases:{}, focus:"", added:[]};
+try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && saved.cases) S = saved; } catch(e){}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} tally(); $("out").style.display = "none"; }
+
+document.title = "Test plan · " + (meta.title || "pull request");
+$("title").textContent = meta.title || "Test plan";
+var bits = []; if (pr.repo) bits.push(pr.repo); if (pr.number != null) bits.push("#" + pr.number);
+if (pr.head && pr.base) bits.push(pr.head + " → " + pr.base); if (pr.headSha) bits.push("at " + String(pr.headSha).slice(0,9));
+bits.push(cases.length + " proposed cases"); if (meta.planVersion > 1) bits.push("plan revision " + meta.planVersion);
+$("sub").textContent = bits.join(" · ");
+if (meta.focus && meta.focus.length) $("focus-shown").appendChild(el("p", {class:"sub", text:"Focus already given: " + meta.focus.join("; ")}));
+
+var groups = [], seen = {};
+cases.forEach(function(c){ var g = c.area || "General"; if (!seen[g]) { seen[g] = {name:g, items:[]}; groups.push(seen[g]); } seen[g].items.push(c); });
+groups.forEach(function(g){
+  $("cases").appendChild(el("h2", {text: g.name + " (" + g.items.length + ")"}));
+  g.items.forEach(function(c){
+    var st = S.cases[c.id] || (S.cases[c.id] = {decision:"", note:""});
+    var need = el("div", {class:"need", role:"status"});
+    var ta = el("textarea", {"aria-label":"Note for " + c.id, placeholder:"Note for the agent (required for Improve test and It is a bug)."}); ta.value = st.note || "";
+    var card = el("article", {class:"card", "data-d": st.decision || ""});
+    function refresh(){ card.setAttribute("data-d", st.decision || ""); need.textContent = NEEDS_NOTE[st.decision] && !st.note.trim() ? NEEDS_NOTE[st.decision] : ""; }
+    ta.addEventListener("input", function(){ st.note = ta.value; refresh(); save(); });
+    card.appendChild(el("div", {class:"head"}, [
+      el("span", {class:"id", text:c.id}), c.kind ? el("span", {class:"tag", text: KIND[c.kind] || c.kind}) : null,
+      c.platform ? el("span", {class:"tag", text:c.platform}) : null,
+      c.effect === "writes" ? el("span", {class:"tag write", text:"Changes data in " + (c.environment || "the test environment")}) : el("span", {class:"tag", text:"Read only"}),
+      (c.tools || []).length ? el("span", {class:"tag", text:"Tools: " + c.tools.join(", ")}) : null
+    ]));
+    card.appendChild(el("h3", {text:c.title}));
+    if (c.why) card.appendChild(inline(c.why, el("p", {class:"why"})));
+    if (c.steps && c.steps.length) { var ol = el("ol", {class:"steps"}); c.steps.forEach(function(s){ ol.appendChild(inline(s, el("li"))); }); card.appendChild(ol); }
+    if (c.expected) card.appendChild(el("div", {class:"exp"}, [el("small", {text:"Expected"}), inline(c.expected, el("span"))]));
+    if (c.needs) card.appendChild(inline("Needs: " + c.needs, el("p", {class:"hint"})));
+    var fs = el("fieldset", null, [el("legend", {text:"Decision for " + c.id})]);
+    DEC.forEach(function(d){
+      var input = el("input", {type:"radio", name:"d-"+c.id, value:d[0]}); input.checked = st.decision === d[0];
+      input.addEventListener("change", function(){ st.decision = d[0]; refresh(); save(); });
+      fs.appendChild(el("label", {class:"opt "+d[0]}, [input, el("span", {text:d[1]})]));
+    });
+    card.appendChild(fs); card.appendChild(ta); card.appendChild(need); refresh();
+    $("cases").appendChild(card);
+  });
+});
+
+$("focus").value = S.focus || "";
+$("focus").addEventListener("input", function(){ S.focus = $("focus").value; save(); });
+function drawAdded(){
+  var host = $("added"); host.textContent = "";
+  S.added.forEach(function(text, i){
+    host.appendChild(el("div", {class:"added"}, [el("span", {text:text}), el("button", {class:"btn", type:"button", text:"Remove", onclick:function(){ S.added.splice(i,1); drawAdded(); save(); }})]));
+  });
+}
+$("add-case").addEventListener("click", function(){ var v = $("new-case").value.trim(); if (!v) return; S.added.push(v); $("new-case").value = ""; drawAdded(); save(); });
+drawAdded();
+
+function tally(){
+  var c = {approve:0, improve:0, bug:0, drop:0, none:0};
+  cases.forEach(function(x){ var d = (S.cases[x.id] || {}).decision; c[d || "none"]++; });
+  var t = c.approve + " approved · " + c.improve + " to improve · " + c.bug + " marked as bug · " + c.drop + " dropped";
+  if (c.none) t += " · " + c.none + " undecided"; if (S.added.length) t += " · " + S.added.length + " added";
+  $("tally").textContent = t; return c;
+}
+function payload(){
+  var c = tally(), missing = [];
+  cases.forEach(function(x){ var s = S.cases[x.id] || {}; if (NEEDS_NOTE[s.decision] && !(s.note||"").trim()) missing.push(x.id); });
+  var out = {type:"aapr-plan-decisions", pr:{repo:pr.repo, number:pr.number, headSha:pr.headSha}, planVersion: meta.planVersion || 1,
+    approvedAll: cases.length > 0 && c.approve === cases.length && !S.added.length, focus:(S.focus||"").trim(), cases:{}, addedCases:S.added.slice()};
+  cases.forEach(function(x){ var s = S.cases[x.id] || {}; out.cases[x.id] = {decision: s.decision || "undecided", note:(s.note||"").trim()}; });
+  return {json: JSON.stringify(out, null, 2), missing: missing, undecided: c.none};
+}
+function say(t){ $("msg").textContent = t; }
+function warn(p){
+  if (p.missing.length) return "Copied, but these need a note first: " + p.missing.join(", ") + ".";
+  if (p.undecided) return "Copied. " + p.undecided + " case(s) are undecided; the agent will ask about them.";
+  return "Copied. Paste it into the chat.";
+}
+$("approve-all").addEventListener("click", function(){
+  cases.forEach(function(x){ var s = S.cases[x.id]; if (!s.decision) s.decision = "approve"; });
+  Array.prototype.forEach.call(document.querySelectorAll('input[type=radio][value=approve]'), function(i){ var id = i.name.slice(2); if (S.cases[id].decision === "approve") { i.checked = true; i.dispatchEvent(new Event("change")); } });
+  save(); say("Every undecided case is now approved. Cases you already marked were left as they are.");
+});
+$("copy").addEventListener("click", function(){
+  var p = payload(), out = $("out");
+  function fallback(){ out.value = p.json; out.style.display = "block"; out.focus(); out.select(); var ok = false; try { ok = document.execCommand("copy"); } catch(e){} say(ok ? warn(p) : "Could not copy automatically. The decisions are in the box above: select all and copy."); }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(p.json).then(function(){ say(warn(p)); }, fallback); else fallback();
+});
+$("download").addEventListener("click", function(){
+  var p = payload();
+  try {
+    var a = el("a", {href: URL.createObjectURL(new Blob([p.json], {type:"application/json"})), download:"decisions.json"});
+    document.body.appendChild(a); a.click(); a.remove(); say("Saved decisions.json. Give the agent its path.");
+  } catch(e) { $("out").value = p.json; $("out").style.display = "block"; say("Download is not available here. Copy the text from the box above."); }
+});
+tally();
+})();
+</script>
+</body>
+</html>

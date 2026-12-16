@@ -1,0 +1,358 @@
+{
+  "meta": {
+    "title": "Loan reminders",
+    "pr": {
+      "repo": "example-org/bookshelf",
+      "number": 214,
+      "url": "https://github.com/example-org/bookshelf/pull/214",
+      "head": "feat/loan-reminders",
+      "base": "main",
+      "headSha": "3f9c2ab71d04"
+    },
+    "generatedAt": "2026-01-12",
+    "reviewer": "AI agent, with the developer’s test plan decisions",
+    "skillVersion": "1.0.0",
+    "focus": [
+      "Reminder timing across time zones"
+    ],
+    "scope": {
+      "files": 31,
+      "additions": 1284,
+      "deletions": 96,
+      "areas": [
+        {
+          "name": "Backend",
+          "files": 12,
+          "additions": 540,
+          "deletions": 41
+        },
+        {
+          "name": "Mobile app",
+          "files": 14,
+          "additions": 610,
+          "deletions": 38
+        },
+        {
+          "name": "Web dashboard",
+          "files": 5,
+          "additions": 134,
+          "deletions": 17,
+          "note": "Also carries an unrelated lint config change"
+        }
+      ]
+    },
+    "environment": {
+      "target": "Staging",
+      "build": "Debug build from the PR head",
+      "api": "Staging API deployed from the PR branch",
+      "devices": [
+        "Android emulator, API 35",
+        "Chromium 131"
+      ],
+      "data": "One dedicated test account",
+      "leftBehind": "Test account has 2 reminders and 1 returned loan"
+    },
+    "tools": [
+      {
+        "name": "Maestro",
+        "version": "2.14.0",
+        "source": "Homebrew tap, already installed",
+        "advisoryCheck": "No advisory on the project page; not in OSV"
+      },
+      {
+        "name": "@playwright/test",
+        "version": "1.66.0",
+        "source": "Project devDependency (lockfile)",
+        "advisoryCheck": "OSV: clean for this version"
+      },
+      {
+        "name": "curl",
+        "version": "8.11",
+        "source": "Operating system",
+        "advisoryCheck": "OS-managed"
+      }
+    ],
+    "baseline": [
+      {
+        "check": "Type check",
+        "head": "pass",
+        "base": "pass"
+      },
+      {
+        "check": "Unit tests",
+        "head": "212 pass, 1 fail",
+        "base": "211 pass, 1 fail",
+        "note": "Same failing test on both: not caused by this PR"
+      },
+      {
+        "check": "Lint",
+        "head": "pass",
+        "base": "pass"
+      }
+    ]
+  },
+  "summary": {
+    "verdict": "changes-required",
+    "headline": "The feature works end to end, but reminders fire at the wrong hour for users outside the server’s time zone.",
+    "points": [
+      "**1 high** finding confirmed by a real run (F1), **1 medium** confirmed (F2), 1 low from reading only.",
+      "6 of 7 test cases ran: 4 passed, 2 failed. 1 was blocked by a missing test inbox.",
+      "One finding from the code reading was **disproved** by the run and is withdrawn (F4)."
+    ],
+    "notRun": [
+      "iOS",
+      "Email delivery (no test inbox)"
+    ]
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "area": "Backend",
+      "title": "Reminder time uses the server’s time zone",
+      "status": "confirmed-by-run",
+      "where": {
+        "path": "api/src/reminders/schedule.ts",
+        "line": 48,
+        "url": "https://github.com/example-org/bookshelf/blob/3f9c2ab71d04/api/src/reminders/schedule.ts#L48"
+      },
+      "body": "`scheduleReminder` builds 09:00 with `new Date(y, m, d, 9)`, which is 09:00 on the server. A user in `Pacific/Auckland` gets the reminder at 22:00 the day before.\n\nThe user’s zone is already stored on the profile and is not read here.",
+      "code": "const fireAt = new Date(due.getFullYear(), due.getMonth(), due.getDate() - daysBefore, 9);",
+      "fix": "Build the time in the user’s zone (`profile.timeZone`) and store it as UTC.",
+      "tests": [
+        "T2"
+      ],
+      "evidence": [
+        "E5"
+      ]
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "area": "Backend",
+      "title": "A reminder can be set on a returned loan",
+      "status": "confirmed-by-run",
+      "where": {
+        "path": "api/src/loans/reminder.route.ts",
+        "line": 22
+      },
+      "body": "The new route checks ownership but not loan status. The request returns 201 and a job is queued for a loan that is already back.",
+      "fix": "Reject with 409 unless the loan is active.",
+      "tests": [
+        "T5"
+      ],
+      "evidence": [
+        "E6"
+      ]
+    },
+    {
+      "id": "F3",
+      "severity": "low",
+      "area": "Mobile app",
+      "title": "Reminder sheet has no loading or error state",
+      "status": "read-only",
+      "where": {
+        "path": "app/lib/loans/reminder_sheet.dart",
+        "line": 77
+      },
+      "body": "Save closes the sheet before the request returns. On failure the row shows no bell and no message. Not exercised: the staging API never failed during the run.",
+      "fix": "Keep the sheet open until the request settles; show the error inline."
+    },
+    {
+      "id": "F4",
+      "severity": "medium",
+      "area": "Mobile app",
+      "title": "Loans without a reminder disappear from the list",
+      "status": "disproved",
+      "where": {
+        "path": "api/src/loans/list.query.ts",
+        "line": 31
+      },
+      "body": "**Withdrawn.** The reading suggested an inner join on `reminders`. The run showed every loan listed for an account with no reminders: the query builder call is a left join by default.",
+      "tests": [
+        "T3"
+      ],
+      "evidence": [
+        "E1"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "T1",
+      "title": "Set a reminder on a loan and see it listed",
+      "kind": "change",
+      "status": "pass",
+      "platform": "Android emulator",
+      "area": "Mobile app",
+      "steps": [
+        "Log in with the test account",
+        "Open **Loans**, tap the loan for Dune",
+        "Tap **Set reminder**, choose 1 day before, save"
+      ],
+      "expected": "Bell and date on the loan row; API returns 201.",
+      "actual": "Bell shown with the right date; 201.",
+      "evidence": [
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "id": "T2",
+      "title": "Reminder fires at the right local time for a user in another time zone",
+      "kind": "focus",
+      "origin": "user",
+      "status": "fail",
+      "platform": "API",
+      "area": "Backend",
+      "reason": "Job queued for 09:00 server time, which is 22:00 the previous day for the user.",
+      "steps": [
+        "Create a loan due tomorrow for a user in `Pacific/Auckland`",
+        "Run the scheduler with a fixed clock",
+        "Read the queued job time"
+      ],
+      "expected": "09:00 in the user’s zone.",
+      "actual": "09:00 UTC.",
+      "findings": [
+        "F1"
+      ],
+      "evidence": [
+        "E5"
+      ]
+    },
+    {
+      "id": "T3",
+      "title": "Loans list still loads for accounts with no reminders",
+      "kind": "regression",
+      "status": "pass",
+      "platform": "Android emulator",
+      "area": "Mobile app",
+      "expected": "All loans listed.",
+      "actual": "All 3 loans listed.",
+      "findings": [
+        "F4"
+      ],
+      "evidence": [
+        "E1"
+      ]
+    },
+    {
+      "id": "T4",
+      "title": "Old app version ignores the new `reminder` field",
+      "kind": "regression",
+      "status": "pass",
+      "platform": "API",
+      "area": "Backend",
+      "expected": "Existing fields unchanged.",
+      "actual": "Only one field added; released app’s parser ignores unknown keys.",
+      "evidence": [
+        "E7"
+      ]
+    },
+    {
+      "id": "T5",
+      "title": "Reminder cannot be set on a returned loan",
+      "kind": "edge",
+      "status": "fail",
+      "platform": "API",
+      "area": "Backend",
+      "reason": "Server answered 201 and queued a job.",
+      "expected": "409, no job.",
+      "actual": "201, job queued.",
+      "findings": [
+        "F2"
+      ],
+      "evidence": [
+        "E6"
+      ]
+    },
+    {
+      "id": "T6",
+      "title": "Reminder settings page saves quiet hours",
+      "kind": "change",
+      "status": "pass",
+      "platform": "Chromium",
+      "area": "Web dashboard",
+      "expected": "Values persist after reload.",
+      "actual": "Persisted.",
+      "evidence": [
+        "E4"
+      ]
+    },
+    {
+      "id": "T7",
+      "title": "Reminder email reaches the inbox",
+      "kind": "change",
+      "status": "blocked",
+      "platform": "Email",
+      "area": "Backend",
+      "reason": "No test inbox was available in staging. Needs a mail catcher or a test address."
+    }
+  ],
+  "evidence": [
+    {
+      "id": "E1",
+      "type": "image",
+      "kind": "simulated",
+      "src": "evidence/e1-loans-list.svg",
+      "caption": "Loans list for an account with no reminders: all three loans shown.",
+      "test": "T3",
+      "platform": "Android emulator"
+    },
+    {
+      "id": "E2",
+      "type": "image",
+      "kind": "simulated",
+      "src": "evidence/e2-reminder-sheet.svg",
+      "caption": "Reminder sheet before saving.",
+      "test": "T1",
+      "platform": "Android emulator"
+    },
+    {
+      "id": "E3",
+      "type": "image",
+      "kind": "simulated",
+      "src": "evidence/e3-overdue-banner.svg",
+      "caption": "Home banner for an overdue loan.",
+      "test": "T1",
+      "platform": "Android emulator"
+    },
+    {
+      "id": "E4",
+      "type": "image",
+      "kind": "simulated",
+      "layout": "wide",
+      "src": "evidence/e4-settings-web.svg",
+      "caption": "Quiet hours after reload.",
+      "test": "T6",
+      "platform": "Chromium"
+    },
+    {
+      "id": "E5",
+      "type": "log",
+      "kind": "simulated",
+      "caption": "Queued job for the Auckland user.",
+      "test": "T2",
+      "platform": "API",
+      "text": "$ curl -s $API/internal/jobs?loan=884 | jq '.[0]'\n{\n  \"type\": \"loan.reminder\",\n  \"fireAt\": \"2026-01-13T09:00:00.000Z\",\n  \"userTimeZone\": \"Pacific/Auckland\"\n}\n# expected 2026-01-12T20:00:00.000Z (09:00 NZDT)"
+    },
+    {
+      "id": "E6",
+      "type": "log",
+      "kind": "simulated",
+      "caption": "Reminder accepted on a returned loan.",
+      "test": "T5",
+      "platform": "API",
+      "text": "$ curl -s -o /dev/null -w '%{http_code}\\n' -X POST $API/loans/901/reminder -d '{\"daysBefore\":1}'\n201"
+    },
+    {
+      "id": "E7",
+      "type": "log",
+      "kind": "simulated",
+      "caption": "Response shape, PR head against main.",
+      "test": "T4",
+      "platform": "API",
+      "text": "$ diff <(jq -S 'paths|join(\".\")' main.json) <(jq -S 'paths|join(\".\")' head.json)\n> \"0.reminder\"\n> \"0.reminder.fireAt\""
+    }
+  ]
+}
